@@ -5,11 +5,18 @@ ensemble weight), only with a larger training set. Needs Autofit's Python:
 
     autofit-python src/context.py --session 8cde6d --dry-run
     autofit-python src/context.py --session 8cde6d --single --contexts 699689 --kaggle
+
+--script rebuilds one pipeline from a committed train.py instead of a saved
+session, so the refits work from a clean clone:
+
+    autofit-python src/context.py --session 2c123d \
+        --script results/autofit/2c123d_B_steered/scripts/015_career_start_age/train.py
 """
 import argparse
 import csv
 import json
 import os
+import runpy
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -55,6 +62,42 @@ def members(exp_dir, info, single, experiment=None):
     if single or not info.get("weights"):
         return {info["best"]: 1.0}
     return dict(info["weights"])
+
+
+class _Captured(Exception):
+    pass
+
+
+def pipeline_from_script(path):
+    """The `pipeline` an Autofit train.py builds, without running its evaluate()."""
+    import autofit.core
+
+    def capture(pipeline, *args, **kwargs):
+        raise _Captured(pipeline)
+
+    real = autofit.core.evaluate
+    autofit.core.evaluate = capture
+    try:
+        runpy.run_path(str(path), run_name="autofit_script")
+    except _Captured as c:
+        pipeline = c.args[0]
+        seed = Path(path).with_name("seed.json")
+        if seed.exists():
+            pipeline.steps[-1][1].set_params(**json.loads(seed.read_text()))
+        return pipeline
+    finally:
+        autofit.core.evaluate = real
+    raise SystemExit(f"{path} never called evaluate()")
+
+
+def load_pipelines(exp_dir, weights):
+    # pipeline.pkl is Autofit's own format and holds code its agent wrote:
+    # load only sessions you ran yourself.
+    out = {}
+    for name in weights:
+        with open(exp_dir / name / "pipeline.pkl", "rb") as f:
+            out[name] = cloudpickle.load(f)
+    return out
 
 
 def context_rows(n):
@@ -104,16 +147,12 @@ def append_run(row):
         w.writerow(row)
 
 
-def predict(exp_dir, weights, train, test):
+def predict(pipelines, weights, train, test):
     """Weighted mean of P(Yes) over the members, each refit on `train`."""
     X, y = features(train), train[TARGET]
     total = np.zeros(len(test))
     for name, weight in weights.items():
-        # pipeline.pkl is Autofit's own format and holds code its agent wrote:
-        # load only sessions you ran yourself.
-        with open(exp_dir / name / "pipeline.pkl", "rb") as f:
-            pipeline = cloudpickle.load(f)
-        fitted = clone(pipeline).fit(X, y)
+        fitted = clone(pipelines[name]).fit(X, y)
         proba = fitted.predict_proba(features(test))
         total += weight * proba[:, list(fitted.classes_).index(POSITIVE)]
     return total / sum(weights.values())
@@ -125,17 +164,25 @@ def main():
     ap.add_argument("--contexts", type=int, nargs="+", default=[100_000, 300_000, 599_689])
     ap.add_argument("--single", action="store_true", help="best experiment alone")
     ap.add_argument("--experiment", help="one experiment by name, e.g. baseline")
+    ap.add_argument("--script", help="a committed train.py instead of the saved session")
     ap.add_argument("--kaggle", action="store_true", help="predict the Kaggle test set")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     load_env()
 
-    exp_dir, info = final_model(args.session)
-    weights = members(exp_dir, info, args.single, args.experiment)
-    if args.experiment:
-        model = next(iter(weights))
+    if args.script:
+        script = Path(args.script)
+        model = f"script_{script.parent.name}"
+        weights = {model: 1.0}
+        pipelines = {model: pipeline_from_script(script)}
     else:
-        model = "single" if len(weights) == 1 else "ensemble"
+        exp_dir, info = final_model(args.session)
+        weights = members(exp_dir, info, args.single, args.experiment)
+        pipelines = None
+        if args.experiment:
+            model = next(iter(weights))
+        else:
+            model = "single" if len(weights) == 1 else "ensemble"
     if args.kaggle:
         test, eval_set = pd.read_csv(DATA / "raw" / "test.csv"), "kaggle_test"
     else:
@@ -153,8 +200,10 @@ def main():
         print(f"  {n:>9,} context -> {eval_set} ({len(test):,} rows): ~{cost:,} tokens")
         if args.dry_run:
             continue
+        if pipelines is None:
+            pipelines = load_pipelines(exp_dir, weights)
         start = time.time()
-        p = predict(exp_dir, weights, context_rows(n), test)
+        p = predict(pipelines, weights, context_rows(n), test)
         secs = round(time.time() - start, 1)
         PREDS.mkdir(parents=True, exist_ok=True)
         out = pd.DataFrame({"id": test["id"], "p_yes": p})

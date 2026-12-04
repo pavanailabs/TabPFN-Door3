@@ -9,3 +9,4 @@ session,model,context_rows,eval_set,eval_rows,roc_auc,seconds,finished_at
 2c123d,single,599689,holdout,100000,0.836885,58.4,2026-12-04T07:10:23+00:00
 2c123d,single,699689,kaggle_test,299867,,100.9,2026-12-04T07:17:08+00:00
 6c6ccd,single,100000,holdout,100000,0.835045,22.0,2026-12-04T07:17:31+00:00
+2c123d,script_015_career_start_age,100000,holdout,100000,0.834995,14.4,2026-12-04T07:47:27+00:00

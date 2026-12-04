@@ -1,8 +1,8 @@
 """Copy the Autofit session outputs that the write-up uses into results/autofit/.
 
 For each session: the HTML report, report_facts.json, a CSV of every
-experiment, and the train.py of each final-model member. The home folder is
-written as ~ in the copies.
+experiment, and the train.py and TabPFN seed of each final-model member. The
+home folder is written as ~ in the copies.
 """
 import csv
 import json
@@ -47,6 +47,10 @@ def collect(session, label):
         script = dest / "scripts" / name / "train.py"
         script.parent.mkdir(parents=True, exist_ok=True)
         script.write_text(scrub((exp_dir / name / "train.py").read_text()))
+        # Autofit seeds TabPFN per experiment and keeps the seed out of train.py.
+        params = json.loads((exp_dir / name / "result.json").read_text())["params"]["model"]
+        (script.parent / "seed.json").write_text(
+            json.dumps({"random_state": params["random_state"]}) + "\n")
     print(f"{session} -> {dest.relative_to(ROOT)} ({len(members)} scripts)")
 
 

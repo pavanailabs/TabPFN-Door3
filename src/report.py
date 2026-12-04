@@ -29,6 +29,7 @@ MODELS = {
     ("8cde6d", "single"): "A best (009 univariate_filter)",
     ("8cde6d", "ensemble"): "A ensemble (5 members)",
     ("2c123d", "single"): "B best (015 career_start_age)",
+    ("2c123d", "script_015_career_start_age"): "B best, rebuilt from train.py",
     ("6c6ccd", "single"): "C best (007 onehot_low_card)",
 }
 

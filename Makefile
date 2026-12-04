@@ -1,7 +1,7 @@
 PY ?= .venv/bin/python
 AF ?= $(HOME)/.autofit/bin/autofit-python
 
-.PHONY: all setup data estimate context collect report
+.PHONY: all setup data estimate context submission collect report
 
 all: data report
 
@@ -25,6 +25,12 @@ context:
 	"$(AF)" src/context.py --session 2c123d --single --contexts 100000 599689
 	"$(AF)" src/context.py --session 6c6ccd --single --contexts 100000
 	"$(AF)" src/context.py --session 2c123d --single --contexts 699689 --kaggle
+
+# Rebuild the submitted model from its committed train.py and predict the
+# Kaggle test set (~2M TabPFN tokens).
+submission:
+	"$(AF)" src/context.py --session 2c123d --contexts 699689 --kaggle \
+		--script results/autofit/2c123d_B_steered/scripts/015_career_start_age/train.py
 
 collect:
 	"$(PY)" src/collect.py
