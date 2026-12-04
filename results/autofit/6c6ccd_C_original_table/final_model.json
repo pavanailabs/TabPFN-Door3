@@ -1,0 +1,8 @@
+{
+  "best": "007_onehot_low_card",
+  "weights": {
+    "007_onehot_low_card": 3.0,
+    "004_payband_replaces_income": 2.0,
+    "002_career_start_age": 1.0
+  }
+}

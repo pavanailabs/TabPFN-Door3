@@ -1,0 +1,10 @@
+{
+  "best": "009_univariate_filter",
+  "weights": {
+    "009_univariate_filter": 1.0,
+    "013_no_sign_flip": 2.0,
+    "002_portfolio_preprocess": 1.0,
+    "012_append_original": 1.0,
+    "011_filter_no_domain": 1.0
+  }
+}
