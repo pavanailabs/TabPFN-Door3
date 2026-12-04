@@ -8,3 +8,4 @@ __pycache__/
 autofit-live-*.html
 submissions/
 autofit-report-*.html
+results/preds/*kaggle_test*

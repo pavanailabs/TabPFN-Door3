@@ -5,7 +5,8 @@ Advent of TabPFN-4, door 3 ("Impress the Grandmaster"), Track A.
 [Playground S6E12, Predicting Employee Attrition](https://www.kaggle.com/competitions/playground-series-s6e12)
 has 699,689 training rows, 27 features and a ROC AUC metric. Autofit scores
 every experiment with 8-fold cross-validation on the TabPFN API, so a session
-on the full table would cost about 198M tokens. Instead I let Autofit search
+on the full table would cost about 160M tokens at its default of 20
+experiments. Instead I let Autofit search
 on a 100k-row sample, then refit its recipe with all the rows as TabPFN-4
 context and checked on a holdout which of the two actually mattered.
 
@@ -143,7 +144,18 @@ make report    # tables and figures from the saved predictions, no TabPFN calls
 The competition data is not in the repo (Kaggle rules); `make data` downloads
 it. Everything in `results/` was produced by the steps below.
 
-To redo the TabPFN runs:
+To rebuild the submitted model you only need Autofit's Python package. The
+Claude Code plugin links its Python at `~/.autofit/bin/autofit-python`, the
+Makefile's default; after `uv tool install git+https://github.com/PriorLabs/autofit`
+use `make submission AF="$(uv tool dir)/autofit/bin/python"`. `make submission` reruns
+`results/autofit/2c123d_B_steered/scripts/015_career_start_age/train.py` with
+the seed Autofit gave it (`seed.json` next to it; Autofit keeps seeds out of
+`train.py`), refits it on all 699,689 rows and writes
+`submissions/2c123d_script_015_career_start_age_699689.csv`. About 2M TabPFN
+tokens. Rebuilt this way at 100k context it gives the same holdout predictions
+as the saved session (largest difference 0.0).
+
+To redo the Autofit sessions:
 
 1. `make estimate` prints the token cost of the plan (free).
 2. Install [Autofit](https://github.com/PriorLabs/autofit) in Claude Code and
@@ -151,9 +163,10 @@ To redo the TabPFN runs:
    the `fold` column, and the contexts in
    `results/autofit/*/report_facts.json`. The agent is not deterministic, so
    new sessions will try different experiments and get new ids.
-3. Put your session ids in the `Makefile` and run `make context` (refits and
-   holdout scores; runs already in `results/runs.csv` are skipped), then
-   `make collect` to copy the session reports into `results/autofit/`.
+3. Put your session ids in the `Makefile` and run `make context` (refits from
+   the saved sessions and holdout scores; runs already in `results/runs.csv`
+   are skipped), then `make collect` to copy the session reports into
+   `results/autofit/`.
 
 ## Files
 
@@ -164,9 +177,9 @@ src/quote.py     token cost of the plan, from the API's free quotes
 src/context.py   refit a session's model with more context, score or predict
 src/collect.py   copy session reports, facts and final-model scripts
 src/report.py    tables and figures
-results/autofit/ Autofit's report, facts and final-model scripts per session
+results/autofit/ Autofit's report, facts, final-model scripts and seeds
 results/runs.csv every holdout and Kaggle run
-results/preds/   saved predictions for every run
+results/preds/   saved holdout predictions for every run
 results/kaggle.csv the leaderboard submission
 ```
 
